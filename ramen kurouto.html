@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>らーめん 玄人 〜KURŌTO〜</title>
+<style>
+  :root{
+    --sumi:#14100c;        /* 墨 */
+    --kon:#1b2233;         /* 暖簾の紺 */
+    --shu:#c9372c;         /* 朱 */
+    --chochin:#ffb347;     /* 提灯の橙 */
+    --kinari:#f3ead8;      /* 生成り */
+    --wood:#3a2a1c;
+    --ok:#7fbf6a; --warn:#e6c04a; --bad:#d9534f;
+    font-size:16px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;height:100%;overflow:hidden;background:var(--sumi);
+    font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;color:var(--kinari);}
+  canvas{display:block;}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 30%, #241a12 0%, #0d0a07 70%);z-index:50;}
+  .hidden{display:none!important;}
+
+  /* ===== タイトル ===== */
+  #title .inner{display:flex;gap:6vw;align-items:center;max-width:960px;padding:24px;flex-wrap:wrap;justify-content:center;}
+  .daimei{writing-mode:vertical-rl;font-size:clamp(72px,16vmin,150px);font-weight:700;letter-spacing:.18em;
+    color:var(--kinari);text-shadow:0 0 40px rgba(255,179,71,.45),0 0 6px rgba(255,179,71,.6);
+    border-right:3px solid var(--shu);border-left:3px solid var(--shu);padding:16px 18px;line-height:1;}
+  .daimei small{font-size:.16em;letter-spacing:.5em;color:var(--chochin);display:block;margin-top:14px;}
+  .side{max-width:420px;}
+  .side h2{font-size:15px;letter-spacing:.3em;color:var(--chochin);margin-bottom:6px;font-weight:400;}
+  .side p.lead{font-size:13px;line-height:1.9;opacity:.85;margin-bottom:18px;}
+  .diffbtn{display:block;width:100%;text-align:left;background:linear-gradient(180deg,#2a2018,#1c1510);
+    border:1px solid #5a4630;color:var(--kinari);padding:12px 16px;margin:10px 0;cursor:pointer;
+    font-family:inherit;font-size:16px;letter-spacing:.15em;transition:all .15s;}
+  .diffbtn:hover,.diffbtn:focus-visible{border-color:var(--chochin);background:#33261a;transform:translateX(4px);outline:none;}
+  .diffbtn b{color:var(--chochin);font-size:19px;margin-right:10px;}
+  .diffbtn span{display:block;font-size:11px;opacity:.7;letter-spacing:.05em;margin-top:4px;}
+  .howto{font-size:11.5px;line-height:2;opacity:.75;margin-top:16px;border-top:1px dashed #5a4630;padding-top:10px;}
+
+  /* ===== HUD ===== */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10;}
+  #tickets{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:8px;max-width:230px;}
+  .ticket{background:rgba(243,234,216,.94);color:#2a1c10;padding:8px 10px;border-left:5px solid var(--shu);
+    box-shadow:0 3px 10px rgba(0,0,0,.5);font-size:12px;animation:slidein .3s;}
+  @keyframes slidein{from{transform:translateX(-30px);opacity:0}to{transform:none;opacity:1}}
+  .ticket .seat{font-size:10px;letter-spacing:.2em;color:var(--shu);}
+  .ticket .rname{font-size:15px;font-weight:700;letter-spacing:.1em;}
+  .ticket .tops{font-size:10.5px;opacity:.8;margin-top:2px;line-height:1.5;}
+  .ticket .pbar{height:5px;background:#d8cbb2;margin-top:5px;}
+  .ticket .pbar i{display:block;height:100%;background:var(--ok);transition:width .3s linear;}
+
+  #status{position:absolute;top:10px;right:10px;text-align:right;font-size:14px;letter-spacing:.1em;
+    text-shadow:0 2px 4px #000;}
+  #status .big{font-size:26px;color:var(--chochin);}
+  #status .miss{color:var(--bad);font-size:16px;letter-spacing:.3em;}
+
+  #bowlPanel{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
+    background:rgba(20,16,12,.85);border:1px solid #5a4630;padding:8px 14px;font-size:12.5px;
+    display:flex;gap:14px;align-items:center;pointer-events:auto;letter-spacing:.06em;white-space:nowrap;}
+  #bowlPanel .step{opacity:.4;}
+  #bowlPanel .step.done{opacity:1;color:var(--chochin);}
+  #bowlPanel .step.next{opacity:1;color:var(--kinari);text-decoration:underline;text-underline-offset:4px;}
+  #trashBtn{background:none;border:1px solid #7a4a3a;color:#d9836f;font-family:inherit;font-size:11px;
+    padding:4px 10px;cursor:pointer;letter-spacing:.15em;}
+  #trashBtn:hover{background:#4a241a;}
+
+  #gauge{position:absolute;left:12px;bottom:14px;width:240px;pointer-events:none;}
+  #gauge .lbl{font-size:12px;letter-spacing:.2em;margin-bottom:4px;text-shadow:0 2px 3px #000;}
+  #gauge .bar{position:relative;height:18px;background:#241c14;border:1px solid #5a4630;}
+  #gauge .zone{position:absolute;top:0;height:100%;background:rgba(127,191,106,.4);border-left:1px solid var(--ok);border-right:1px solid var(--ok);}
+  #gauge .fill{position:absolute;top:0;left:0;height:100%;background:linear-gradient(90deg,#e6c04a,#c9372c);width:0%;}
+  #gauge .mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--kinari);}
+
+  #msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:22px;letter-spacing:.2em;
+    color:var(--kinari);text-shadow:0 0 14px rgba(255,179,71,.7),0 2px 4px #000;opacity:0;transition:opacity .25s;
+    text-align:center;white-space:nowrap;}
+  #msg.show{opacity:1;}
+  #msg.badmsg{color:#ff8a7a;}
+
+  .cpbar{position:absolute;width:56px;height:6px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);
+    transform:translate(-50%,-50%);}
+  .cpbar i{display:block;height:100%;background:var(--ok);}
+
+  #recipeBtn{position:absolute;right:12px;bottom:14px;pointer-events:auto;background:rgba(20,16,12,.85);
+    border:1px solid #5a4630;color:var(--kinari);font-family:inherit;font-size:12px;letter-spacing:.2em;
+    padding:8px 14px;cursor:pointer;}
+  #recipeBtn:hover{border-color:var(--chochin);}
+  #recipeModal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:40;}
+  #recipeModal .card{background:var(--kinari);color:#2a1c10;padding:22px 26px;max-width:420px;width:92%;
+    border-top:6px solid var(--shu);max-height:80vh;overflow:auto;}
+  #recipeModal h3{letter-spacing:.3em;font-size:15px;color:var(--shu);margin-bottom:10px;}
+  #recipeModal .r{margin:10px 0;border-bottom:1px dashed #b5a488;padding-bottom:8px;font-size:13px;}
+  #recipeModal .r b{font-size:15px;display:block;}
+  #recipeModal .flow{font-size:11px;opacity:.75;margin-top:12px;line-height:1.8;}
+  #recipeModal button{margin-top:14px;background:var(--shu);color:#fff;border:none;font-family:inherit;
+    padding:8px 22px;letter-spacing:.3em;cursor:pointer;font-size:13px;}
+
+  /* ===== 結果 ===== */
+  #result .card{text-align:center;max-width:420px;padding:30px;}
+  #result h2{font-size:15px;letter-spacing:.5em;color:var(--chochin);margin-bottom:10px;}
+  #result .rank{font-size:60px;letter-spacing:.1em;text-shadow:0 0 30px rgba(255,179,71,.5);margin:8px 0;}
+  #result .score{font-size:30px;color:var(--chochin);margin:6px 0 14px;}
+  #result .detail{font-size:13px;line-height:2;opacity:.85;}
+  #result .quip{font-size:12px;opacity:.7;margin-top:14px;border-top:1px dashed #5a4630;padding-top:10px;line-height:1.9;}
+  #result button{margin-top:20px;background:none;border:1px solid var(--chochin);color:var(--chochin);
+    font-family:inherit;font-size:15px;letter-spacing:.3em;padding:10px 30px;cursor:pointer;}
+  #result button:hover{background:rgba(255,179,71,.12);}
+
+  @media (max-width:640px){
+    #tickets{max-width:170px;} .ticket .rname{font-size:13px;}
+    #bowlPanel{font-size:10.5px;gap:8px;padding:6px 8px;}
+    #gauge{width:170px;} #msg{font-size:17px;}
+    .daimei{font-size:70px;}
+  }
+  @media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important;} }
+</style>
+</head>
+<body>
+
+<!-- ============ タイトル ============ -->
+<div id="title" class="overlay">
+  <div class="inner">
+    <div class="daimei">玄人<small>ら　ー　め　ん</small></div>
+    <div class="side">
+      <h2>一杯入魂 ・ 深夜営業</h2>
+      <p class="lead">今夜、店主はあなただ。注文の声を聞き、タレを打ち、湯を切り、丼を出す。<br>
+      屋号は「玄人（くろうと）」——常連いわく、店主の名は Claude と読むらしい。</p>
+      <button class="diffbtn" data-diff="easy"><b>見習い</b>のれん分け前<span>注文は一度に1つ／麺は寛容／レシピは伝票に明記</span></button>
+      <button class="diffbtn" data-diff="normal"><b>職人</b>middle<span>同時注文2つ／茹で加減シビア／客は少し短気</span></button>
+      <button class="diffbtn" data-diff="hard"><b>玄人</b>本気の夜<span>同時注文3つ／伝票に具材の記載なし（レシピ帳で暗記）</span></button>
+      <div class="howto">
+        【工程】丼を取る → タレを打つ → スープを注ぐ → 麺を茹でる（緑ゾーンで湯切り！）→ 麺を丼へ → 具を盛る → お客へ提供<br>
+        画面のものをタップ／クリックで操作。しくじり3回で閉店。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hidden">
+  <div id="tickets"></div>
+  <div id="status">
+    <div>残り <span id="timeLeft" class="big">180</span> 秒</div>
+    <div>売上 <span id="score" class="big">0</span> 文</div>
+    <div class="miss" id="missView"></div>
+  </div>
+  <div id="bowlPanel">
+    <span class="step" id="st_bowl">丼</span><span>→</span>
+    <span class="step" id="st_tare">タレ</span><span>→</span>
+    <span class="step" id="st_soup">スープ</span><span>→</span>
+    <span class="step" id="st_men">麺</span><span>→</span>
+    <span class="step" id="st_top">具</span>
+    <button id="trashBtn">捨てる</button>
+  </div>
+  <div id="gauge" class="hidden">
+    <div class="lbl" id="gaugeLbl">茹で加減</div>
+    <div class="bar"><div class="zone" id="gzone"></div><div class="fill" id="gfill"></div><div class="mark" style="left:100%"></div></div>
+  </div>
+  <button id="recipeBtn">レシピ帳</button>
+  <div id="msg"></div>
+</div>
+
+<div id="recipeModal" class="hidden">
+  <div class="card">
+    <h3>玄人・秘伝レシピ帳</h3>
+    <div id="recipeList"></div>
+    <div class="flow">工程：丼 → タレ（種類を間違えるな）→ スープ → 麺（緑ゾーンで湯切り）→ 具 → 提供。<br>タレを間違えた丼は客が突き返す。潔く作り直せ。</div>
+    <button id="recipeClose">閉じる</button>
+  </div>
+</div>
+
+<!-- ============ 結果 ============ -->
+<div id="result" class="overlay hidden">
+  <div class="card">
+    <h2>本日ノ営業成績</h2>
+    <div class="rank" id="rankView">玄人</div>
+    <div class="score"><span id="finalScore">0</span> 文</div>
+    <div class="detail" id="resultDetail"></div>
+    <div class="quip" id="resultQuip"></div>
+    <button id="againBtn">もう一晩やる</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ================================================================
+   らーめん「玄人」 — first-person ramen craft game
+   ================================================================ */
+
+/* ---------- 定義 ---------- */
+const TOPS = {
+  chashu:{name:"チャーシュー", color:0xc98d6b},
+  menma:{name:"メンマ", color:0xd6b36a},
+  negi:{name:"ネギ", color:0x7fbf5a},
+  nori:{name:"海苔", color:0x1e2b1e},
+  ajitama:{name:"味玉", color:0xf2cf6b},
+  corn:{name:"コーン", color:0xf5d032},
+  moyashi:{name:"もやし", color:0xe8e2c8},
+  butter:{name:"バター", color:0xf7e08a},
+};
+const RAMEN = {
+  shoyu:{name:"醤油ラーメン", soup:0x7a4a22, tops:["chashu","menma","negi","nori"]},
+  miso:{name:"味噌ラーメン", soup:0xa5702c, tops:["chashu","corn","moyashi","butter"]},
+  shio:{name:"塩ラーメン", soup:0xd8c9a5, tops:["chashu","negi","ajitama"]},
+  tonkotsu:{name:"豚骨ラーメン", soup:0xe9dfd0, tops:["chashu","nori","negi","ajitama"]},
+};
+const TARE_INFO = {
+  shoyu:{label:"醤", color:0x241207}, miso:{label:"味", color:0x8a4b20},
+  shio:{label:"塩", color:0xe8e4da}, tonkotsu:{label:"豚", color:0xd9c9ae},
+};
+const DIFFS = {
+  easy:  {label:"見習い", types:["shoyu","miso"], maxOrders:1, patience:80, boilDur:9, zone:[0.60,0.82], shift:150, showTops:true,  spawn:7, mult:1.0},
+  normal:{label:"職人",   types:["shoyu","miso","shio"], maxOrders:2, patience:60, boilDur:7, zone:[0.66,0.80], shift:180, showTops:true,  spawn:6, mult:1.3},
+  hard:  {label:"玄人",   types:["shoyu","miso","shio","tonkotsu"], maxOrders:3, patience:45, boilDur:6, zone:[0.72,0.80], shift:210, showTops:false, spawn:5, mult:1.6},
+};
+const SEATS = [-1.5, 0, 1.5];
+const RUIN_AT = 1.15;
+
+/* ---------- 状態 ---------- */
+const G = {
+  screen:"title", diff:null, time:0, score:0, served:0, perfect:0, miss:0,
+  orders:[], bowl:null,
+  boiler:{status:"idle", progress:0, quality:null},
+  spawnT:2, msgT:0, over:false,
+};
+
+/* ---------- 音 ---------- */
+let AC=null;
+function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==="suspended")AC.resume(); }
+function beep(f,d,type,g,when){
+  if(!AC)return; when=when||0;
+  const o=AC.createOscillator(), v=AC.createGain();
+  o.type=type||"sine"; o.frequency.value=f;
+  v.gain.setValueAtTime(0.0001,AC.currentTime+when);
+  v.gain.linearRampToValueAtTime(g||0.12,AC.currentTime+when+0.01);
+  v.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+when+(d||0.1));
+  o.connect(v).connect(AC.destination); o.start(AC.currentTime+when); o.stop(AC.currentTime+when+(d||0.1)+0.05);
+}
+const SFX = {
+  tap:()=>beep(520,0.06,"triangle",0.08),
+  place:()=>beep(340,0.09,"sine",0.12),
+  pour:()=>{beep(260,0.25,"sine",0.08);beep(300,0.22,"sine",0.06,0.08);},
+  drop:()=>{beep(200,0.12,"square",0.05);},
+  yugiri:()=>{beep(700,0.05,"triangle",0.1);beep(900,0.05,"triangle",0.1,0.07);},
+  good:()=>{[660,830,990].forEach((f,i)=>beep(f,0.14,"sine",0.12,i*0.09));},
+  perfect:()=>{[660,830,990,1320].forEach((f,i)=>beep(f,0.16,"sine",0.13,i*0.08));},
+  bad:()=>{beep(180,0.3,"sawtooth",0.1);beep(140,0.35,"sawtooth",0.08,0.1);},
+  bell:()=>{beep(1560,0.4,"sine",0.1);beep(2080,0.35,"sine",0.05,0.02);},
+};
+
+/* ---------- Three.js 基盤 ---------- */
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d0a08);
+scene.fog = new THREE.Fog(0x0d0a08, 8, 18);
+
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 60);
+camera.position.set(0, 1.72, 3.25);
+camera.lookAt(0, 0.85, -1.6);
+camera.rotation.order = "YXZ";
+const baseRX = camera.rotation.x, baseRY = camera.rotation.y;
+let mx=0, my=0;
+
+scene.add(new THREE.AmbientLight(0x584838, 0.9));
+const warm = new THREE.PointLight(0xffb060, 1.1, 14); warm.position.set(0, 3.2, 0.5); scene.add(warm);
+const kitchenL = new THREE.PointLight(0xfff2cc, 0.8, 8); kitchenL.position.set(0, 2.4, 2.2); scene.add(kitchenL);
+const lanternL1 = new THREE.PointLight(0xff5533, 0.7, 6); lanternL1.position.set(-2.6, 2.3, -0.4); scene.add(lanternL1);
+const lanternL2 = new THREE.PointLight(0xff5533, 0.7, 6); lanternL2.position.set(2.6, 2.3, -0.4); scene.add(lanternL2);
+
+/* ---------- ヘルパー ---------- */
+function mat(c, opt){ return new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:0.85, metalness:0.05}, opt||{})); }
+function box(w,h,d,m){ return new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m); }
+function cyl(rt,rb,h,m,seg){ return new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||20), m); }
+function textTex(text, opt){
+  opt=opt||{};
+  const c=document.createElement("canvas"); c.width=opt.w||256; c.height=opt.h||128;
+  const x=c.getContext("2d");
+  if(opt.bg){x.fillStyle=opt.bg; x.fillRect(0,0,c.width,c.height);}
+  x.fillStyle=opt.color||"#f3ead8";
+  x.font=opt.font||('bold '+(opt.size||64)+'px "Hiragino Mincho ProN","Yu Mincho",serif');
+  x.textAlign="center"; x.textBaseline="middle";
+  const lines=String(text).split("\n"); const lh=(opt.size||64)*1.25;
+  lines.forEach((l,i)=>x.fillText(l, c.width/2, c.height/2 + (i-(lines.length-1)/2)*lh));
+  const t=new THREE.CanvasTexture(c); t.anisotropy=4; return t;
+}
+function label(text, w, h, opt){
+  const m=new THREE.MeshBasicMaterial({map:textTex(text,opt), transparent:!opt||!opt.bg});
+  return new THREE.Mesh(new THREE.PlaneGeometry(w,h), m);
+}
+
+const clickables=[];
+function tag(obj, data){ obj.userData=Object.assign(obj.userData||{},data); obj.traverse(o=>clickables.push(o)); return obj; }
+
+/* ---------- 店内を建てる ---------- */
+(function buildShop(){
+  const woodM = mat(0x3a2a1c), woodDark = mat(0x2a1d12), metal = mat(0x8a8f96,{metalness:.7,roughness:.35});
+  // 床・壁
+  const floor = box(22,0.1,22, mat(0x241a10)); floor.position.y=-0.05; scene.add(floor);
+  const backWall = box(22,6,0.2, mat(0x2e2216)); backWall.position.set(0,3,-5.5); scene.add(backWall);
+  const sideL = box(0.2,6,22, mat(0x281d12)); sideL.position.set(-6,3,-1); scene.add(sideL);
+  const sideR = sideL.clone(); sideR.position.x=6; scene.add(sideR);
+  const ceil = box(22,0.2,22, mat(0x1a130c)); ceil.position.set(0,4.2,-1); scene.add(ceil);
+
+  // メニュー板（奥の壁）
+  const menu = label("らーめん 玄人\n醤油 九〇〇  味噌 九五〇\n塩 八五〇  豚骨 一〇〇〇", 4.6, 1.7,
+    {w:640,h:256,size:46,bg:"#241a10",color:"#e8d9b8"});
+  menu.position.set(0,2.7,-5.38); scene.add(menu);
+  const menuFrame = box(4.8,1.9,0.05, woodDark); menuFrame.position.set(0,2.7,-5.42); scene.add(menuFrame);
+
+  // 客カウンター
+  const cCounter = box(7.5,0.12,0.9, mat(0x5b4226,{roughness:.5})); cCounter.position.set(0,1.02,-1.5); scene.add(cCounter);
+  const cBase = box(7.5,1.0,0.7, woodDark); cBase.position.set(0,0.5,-1.5); scene.add(cBase);
+  SEATS.forEach(x=>{ const st=cyl(0.26,0.3,0.55, mat(0x6b3a2a)); st.position.set(x,0.28,-2.35); scene.add(st); });
+
+  // 厨房作業台
+  const wCounter = box(6.4,0.1,1.4, metal); wCounter.position.set(0,0.95,1.2); scene.add(wCounter);
+  const wBase = box(6.4,0.9,1.3, mat(0x4a5158,{metalness:.4,roughness:.5})); wBase.position.set(0,0.47,1.2); scene.add(wBase);
+
+  // 暖簾（カメラと客席の間、画面上部）
+  const norenG = new THREE.Group();
+  const norenM = mat(0x1b2233,{roughness:.95});
+  for(let i=0;i<5;i++){
+    const strip = box(1.14,0.85,0.02, norenM);
+    strip.position.set(-2.4+i*1.2, 2.32, 0.15);
+    norenG.add(strip);
+  }
+  const nk1=label("玄",0.7,0.7,{w:128,h:128,size:96,color:"#f3ead8"}); nk1.position.set(-1.2,2.32,0.17); norenG.add(nk1);
+  const nk2=label("人",0.7,0.7,{w:128,h:128,size:96,color:"#f3ead8"}); nk2.position.set(1.2,2.32,0.17); norenG.add(nk2);
+  const nk3=label("らーめん",1.0,0.3,{w:256,h:80,size:52,color:"#c9a86a"}); nk3.position.set(0,2.5,0.17); norenG.add(nk3);
+  const rail = cyl(0.03,0.03,6.4, woodM); rail.rotation.z=Math.PI/2; rail.position.set(0,2.78,0.15); norenG.add(rail);
+  scene.add(norenG);
+
+  // 提灯 ×2（玄／人）
+  function lantern(x, kanji){
+    const g=new THREE.Group();
+    const body=new THREE.Mesh(new THREE.SphereGeometry(0.34,20,16), mat(0xd8442f,{emissive:0xa02010,emissiveIntensity:.7,roughness:.6}));
+    body.scale.y=1.25; g.add(body);
+    const top=cyl(0.16,0.16,0.08, woodDark); top.position.y=0.44; g.add(top);
+    const bot=top.clone(); bot.position.y=-0.44; g.add(bot);
+    const k=label(kanji,0.34,0.34,{w:128,h:128,size:92,color:"#fff2dd"}); k.position.z=0.33; g.add(k);
+    const str=cyl(0.012,0.012,0.5, woodDark); str.position.y=0.72; g.add(str);
+    g.position.set(x,2.4,-0.4); scene.add(g); return g;
+  }
+  lantern(-2.6,"玄"); lantern(2.6,"人");
+})();
+
+/* ---------- 厨房設備 ---------- */
+const kitchen = {};
+(function buildKitchen(){
+  const metal = mat(0x9aa0a8,{metalness:.75,roughness:.3});
+  const metalDark = mat(0x5a6068,{metalness:.6,roughness:.4});
+
+  /* 寸胴（スープ） x=-2.4 */
+  const potG = new THREE.Group();
+  const pot = cyl(0.42,0.42,0.66, metal); pot.position.y=0.33; potG.add(pot);
+  const soupSurf = new THREE.Mesh(new THREE.CircleGeometry(0.38,24), mat(0xa5702c,{emissive:0x552f0c,emissiveIntensity:.35,roughness:.4}));
+  soupSurf.rotation.x=-Math.PI/2; soupSurf.position.y=0.62; potG.add(soupSurf);
+  const ladle = new THREE.Group();
+  const lb = new THREE.Mesh(new THREE.SphereGeometry(0.09,12,10), metalDark); ladle.add(lb);
+  const lh = cyl(0.015,0.015,0.5, metalDark); lh.position.set(0.16,0.22,0); lh.rotation.z=-0.6; ladle.add(lh);
+  ladle.position.set(0.28,0.66,0.1); potG.add(ladle);
+  const potLbl = label("スープ",0.62,0.2,{w:256,h:80,size:56,color:"#f3ead8"}); potLbl.position.set(0,0.36,0.44); potG.add(potLbl);
+  potG.position.set(-2.4,1.0,1.1); scene.add(potG);
+  tag(potG,{action:"soup"}); kitchen.pot=potG; kitchen.soupSurf=soupSurf;
+
+  /* 茹で麺機 x=-1.25 */
+  const boilG = new THREE.Group();
+  const body = box(0.8,0.5,0.72, metal); body.position.y=0.25; boilG.add(body);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.55), mat(0xc9d8dd,{emissive:0x334044,emissiveIntensity:.3,roughness:.25,metalness:.1}));
+  water.rotation.x=-Math.PI/2; water.position.y=0.505; boilG.add(water);
+  // てぼ（麺かご）
+  const tebo = new THREE.Group();
+  const basket = cyl(0.16,0.12,0.24, mat(0xb9bfc6,{metalness:.6,roughness:.5,transparent:true,opacity:.85}));
+  basket.position.y=0; tebo.add(basket);
+  const handle = cyl(0.014,0.014,0.42, metalDark); handle.rotation.z=Math.PI/2.6; handle.position.set(0.22,0.18,0); tebo.add(handle);
+  const noodleBlob = new THREE.Mesh(new THREE.SphereGeometry(0.12,14,10), mat(0xf0dfa0,{roughness:.7}));
+  noodleBlob.scale.y=0.55; noodleBlob.position.y=0.1; noodleBlob.visible=false; tebo.add(noodleBlob);
+  tebo.position.set(-0.05,0.62,0); boilG.add(tebo);
+  const bLbl = label("茹で麺機",0.7,0.18,{w:256,h:64,size:44,color:"#f3ead8"}); bLbl.position.set(0,0.28,0.37); boilG.add(bLbl);
+  boilG.position.set(-1.25,1.0,1.15); scene.add(boilG);
+  tag(boilG,{action:"boiler"}); kitchen.boiler=boilG; kitchen.tebo=tebo; kitchen.noodleBlob=noodleBlob;
+
+  /* 丼スタック x=0.72 */
+  const stackG = new THREE.Group();
+  for(let i=0;i<3;i++){
+    const b = cyl(0.24,0.14,0.16, mat(0xe8e2d5,{roughness:.4})); b.position.y=0.08+i*0.11; stackG.add(b);
+    const line = cyl(0.245,0.245,0.03, mat(0xc9372c,{roughness:.5})); line.position.y=0.13+i*0.11; stackG.add(line);
+  }
+  stackG.position.set(0.72,1.0,1.05); scene.add(stackG);
+  tag(stackG,{action:"stack"}); kitchen.stack=stackG;
+
+  /* タレ瓶 4種 手前列 */
+  kitchen.tares={};
+  Object.keys(TARE_INFO).forEach((k,i)=>{
+    const inf=TARE_INFO[k];
+    const g=new THREE.Group();
+    const b=cyl(0.085,0.095,0.3, mat(inf.color,{roughness:.4})); b.position.y=0.15; g.add(b);
+    const neck=cyl(0.03,0.05,0.09, mat(inf.color,{roughness:.4})); neck.position.y=0.33; g.add(neck);
+    const cap=cyl(0.033,0.033,0.04, mat(0x222,{roughness:.6})); cap.position.y=0.39; g.add(cap);
+    const l=label(inf.label,0.13,0.13,{w:96,h:96,size:64,bg:"#f3ead8",color:"#7a1f16"}); l.position.set(0,0.16,0.1); g.add(l);
+    g.position.set(-0.85+i*0.42, 1.0, 1.72); scene.add(g);
+    tag(g,{action:"tare", key:k}); kitchen.tares[k]=g;
+  });
+
+  /* トッピングトレー 右側 2列 */
+  kitchen.trays={};
+  const keys=Object.keys(TOPS);
+  keys.forEach((k,i)=>{
+    const row=Math.floor(i/4), col=i%4;
+    const g=new THREE.Group();
+    const tray=box(0.42,0.09,0.34, mat(0xdad2c2,{roughness:.6})); tray.position.y=0.045; g.add(tray);
+    const stuff=box(0.34,0.09,0.26, mat(TOPS[k].color,{roughness:.75})); stuff.position.y=0.11; g.add(stuff);
+    const l=label(TOPS[k].name, 0.42,0.11,{w:256,h:64,size:40,color:"#f3ead8"});
+    l.position.set(0,0.13,0.2); l.rotation.x=-0.5; g.add(l);
+    g.position.set(1.25+col*0.5, 1.0, 0.82+row*0.62); scene.add(g);
+    tag(g,{action:"top", key:k}); kitchen.trays[k]=g;
+  });
+
+  /* 丼作業スポット x=-0.15 */
+  const spot = new THREE.Group();
+  const pad = cyl(0.3,0.3,0.02, mat(0x2a1d12,{roughness:.9})); pad.position.y=0.01; spot.add(pad);
+  spot.position.set(-0.15,1.0,1.2); scene.add(spot);
+  tag(spot,{action:"bowlspot"}); kitchen.spot=spot;
+})();
+
+/* ---------- 作業中の丼 3D ---------- */
+let bowlMesh=null;
+function makeBowl(){
+  const g=new THREE.Group();
+  const body=cyl(0.3,0.16,0.2, mat(0xe8e2d5,{roughness:.35})); body.position.y=0.1; g.add(body);
+  const rim=cyl(0.305,0.305,0.035, mat(0xc9372c,{roughness:.45})); rim.position.y=0.185; g.add(rim);
+  const soup=new THREE.Mesh(new THREE.CircleGeometry(0.27,24), mat(0x7a4a22,{roughness:.35,emissiveIntensity:.25}));
+  soup.rotation.x=-Math.PI/2; soup.position.y=0.17; soup.visible=false; g.add(soup);
+  const noodles=new THREE.Mesh(new THREE.SphereGeometry(0.2,16,12), mat(0xf0dfa0,{roughness:.7}));
+  noodles.scale.set(1,0.35,1); noodles.position.y=0.2; noodles.visible=false; g.add(noodles);
+  g.userData.soup=soup; g.userData.noodles=noodles; g.userData.topMeshes=[];
+  g.position.copy(kitchen.spot.position);
+  scene.add(g);
+  tag(g,{action:"bowlspot"});
+  return g;
+}
+function topMesh(key){
+  const c=TOPS[key].color;
+  let m;
+  switch(key){
+    case "chashu": m=cyl(0.1,0.1,0.03, mat(c,{roughness:.6})); break;
+    case "nori": m=new THREE.Mesh(new THREE.PlaneGeometry(0.16,0.14), mat(c,{roughness:.8,side:THREE.DoubleSide})); m.rotation.x=-0.9; break;
+    case "ajitama": m=new THREE.Mesh(new THREE.SphereGeometry(0.06,12,10), mat(c,{roughness:.5})); m.scale.y=0.7; break;
+    case "butter": m=box(0.08,0.045,0.08, mat(c,{roughness:.35})); break;
+    case "menma": { m=new THREE.Group(); for(let i=0;i<3;i++){const s=box(0.03,0.02,0.11,mat(c,{roughness:.7})); s.position.set(i*0.035-0.035,0,0); s.rotation.y=0.2*i; m.add(s);} break; }
+    default: m=cyl(0.07,0.07,0.03, mat(c,{roughness:.7}));
+  }
+  return m;
+}
+function addTopMesh(key){
+  if(!bowlMesh)return;
+  const i=bowlMesh.userData.topMeshes.length;
+  const ang=i*(Math.PI*2/5)-Math.PI/2;
+  const m=topMesh(key);
+  m.position.set(Math.cos(ang)*0.15, 0.27, Math.sin(ang)*0.15);
+  bowlMesh.add(m); bowlMesh.userData.topMeshes.push(m);
+  m.traverse(o=>{o.userData.action="bowlspot";clickables.push(o);});
+}
+
+/* ---------- 客 ---------- */
+const customerMeshes={}; // seatIndex -> group
+const CUST_COLORS=[0x4a6a8a,0x7a5a3a,0x5a7a4a,0x8a4a5a,0x6a5a8a,0x8a7a3a];
+function spawnCustomerMesh(seat){
+  const g=new THREE.Group();
+  const c=CUST_COLORS[Math.floor(Math.random()*CUST_COLORS.length)];
+  const body=cyl(0.24,0.3,0.62, mat(c,{roughness:.85})); body.position.y=0.85; g.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.19,16,12), mat(0xd8b090,{roughness:.7})); head.position.y=1.36; g.add(head);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(0.195,16,12,0,Math.PI*2,0,Math.PI/2.4), mat(0x2a2020,{roughness:.9}));
+  hair.position.y=1.4; g.add(hair);
+  const e1=box(0.03,0.045,0.01, mat(0x1a1210)); e1.position.set(-0.07,1.37,0.175); g.add(e1);
+  const e2=e1.clone(); e2.position.x=0.07; g.add(e2);
+  g.position.set(SEATS[seat],0,-2.15);
+  g.scale.set(0.01,0.01,0.01); g.userData.appear=0;
+  scene.add(g);
+  customerMeshes[seat]=g;
+  return g;
+}
+function removeCustomerMesh(seat){
+  const g=customerMeshes[seat]; if(!g)return;
+  scene.remove(g); delete customerMeshes[seat];
+}
+/* 客の目の前クリック用当たり判定 */
+SEATS.forEach((x,i)=>{
+  const hit=box(1.1,1.8,0.9, new THREE.MeshBasicMaterial({visible:false}));
+  hit.position.set(x,1.0,-1.9); scene.add(hit);
+  hit.userData={action:"customer", seat:i}; clickables.push(hit);
+});
+
+/* ---------- 湯気 ---------- */
+const steamTex=(()=>{ const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d");
+  const g=x.createRadialGradient(32,32,2,32,32,30); g.addColorStop(0,"rgba(255,255,255,.55)");g.addColorStop(1,"rgba(255,255,255,0)");
+  x.fillStyle=g;x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c);})();
+const steams=[];
+for(let i=0;i<26;i++){
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:steamTex,transparent:true,opacity:0,depthWrite:false}));
+  s.scale.set(0.3,0.3,1); scene.add(s); steams.push({s,life:0,max:1,src:null});
+}
+let steamI=0;
+function emitSteam(pos,strength){
+  const p=steams[steamI++%steams.length];
+  p.s.position.set(pos.x+(Math.random()-0.5)*0.2, pos.y, pos.z+(Math.random()-0.5)*0.2);
+  p.life=0; p.max=1.4+Math.random()*0.8; p.s.material.opacity=0.28*(strength||1);
+  p.s.scale.set(0.25,0.25,1);
+}
+
+/* ---------- HUD参照 ---------- */
+const $=id=>document.getElementById(id);
+const ui={
+  title:$("title"), hud:$("hud"), result:$("result"),
+  tickets:$("tickets"), time:$("timeLeft"), score:$("score"), miss:$("missView"),
+  gauge:$("gauge"), gfill:$("gfill"), gzone:$("gzone"), glbl:$("gaugeLbl"),
+  msg:$("msg"), st:{bowl:$("st_bowl"),tare:$("st_tare"),soup:$("st_soup"),men:$("st_men"),top:$("st_top")},
+  recipeModal:$("recipeModal"), recipeList:$("recipeList"),
+};
+function showMsg(t,bad){
+  ui.msg.textContent=t; ui.msg.classList.toggle("badmsg",!!bad); ui.msg.classList.add("show");
+  G.msgT=1.6;
+}
+function refreshBowlPanel(){
+  const b=G.bowl;
+  const steps=ui.st;
+  function set(el,done,next,txt){ el.className="step"+(done?" done":next?" next":""); if(txt)el.textContent=txt; }
+  set(steps.bowl, !!b, !b, "丼");
+  set(steps.tare, b&&b.tare, b&&!b.tare, b&&b.tare?("タレ:"+RAMEN[b.tare].name.slice(0,2)):"タレ");
+  set(steps.soup, b&&b.soup, b&&b.tare&&!b.soup, "スープ");
+  const menTxt = b&&b.noodles ? ("麺:"+({perfect:"完璧",hard:"硬め",soft:"やわ"}[b.noodles])) : "麺";
+  set(steps.men, b&&b.noodles, b&&b.soup&&!b.noodles, menTxt);
+  set(steps.top, b&&b.tops.length>0, b&&b.noodles&&b.tops.length===0, b&&b.tops.length?("具×"+b.tops.length):"具");
+}
+function refreshStatus(){
+  ui.time.textContent=Math.max(0,Math.ceil(G.time));
+  ui.score.textContent=G.score;
+  ui.miss.textContent="✕".repeat(G.miss)+"○".repeat(Math.max(0,3-G.miss));
+}
+
+/* ---------- 注文 ---------- */
+function freeSeats(){ return [0,1,2].filter(i=>!G.orders.some(o=>o.seat===i)); }
+function spawnOrder(){
+  const seats=freeSeats(); if(!seats.length)return;
+  const d=DIFFS[G.diff];
+  const seat=seats[Math.floor(Math.random()*seats.length)];
+  const type=d.types[Math.floor(Math.random()*d.types.length)];
+  const o={seat, type, patience:d.patience, max:d.patience};
+  // 伝票
+  const el=document.createElement("div"); el.className="ticket";
+  const topsTxt = d.showTops ? RAMEN[type].tops.map(k=>TOPS[k].name).join("・") : "（具は頭ん中だろ？）";
+  el.innerHTML='<div class="seat">'+(seat+1)+'番席</div><div class="rname">'+RAMEN[type].name+'</div>'+
+    '<div class="tops">'+topsTxt+'</div><div class="pbar"><i></i></div>';
+  ui.tickets.appendChild(el);
+  o.el=el; o.barEl=el.querySelector(".pbar i");
+  // 客
+  spawnCustomerMesh(seat);
+  const cp=document.createElement("div"); cp.className="cpbar"; cp.innerHTML="<i></i>";
+  ui.hud.appendChild(cp); o.cpEl=cp; o.cpFill=cp.querySelector("i");
+  G.orders.push(o);
+  SFX.bell(); showMsg("へい、"+RAMEN[type].name+"一丁！");
+}
+function removeOrder(o){
+  o.el.remove(); o.cpEl.remove();
+  removeCustomerMesh(o.seat);
+  G.orders=G.orders.filter(x=>x!==o);
+}
+function angryLeave(o){
+  removeOrder(o); G.miss++;
+  SFX.bad(); showMsg("客が帰っちまった…", true);
+  refreshStatus();
+  if(G.miss>=3) endGame(true);
+}
+
+/* ---------- 操作 ---------- */
+function resetBoiler(){
+  G.boiler={status:"idle",progress:0,quality:null};
+  kitchen.tebo.position.y=0.62; kitchen.noodleBlob.visible=false;
+  ui.gauge.classList.add("hidden");
+}
+function discardBowl(){
+  if(bowlMesh){scene.remove(bowlMesh); bowlMesh=null;}
+  G.bowl=null; refreshBowlPanel();
+}
+function handleAction(a){
+  const d=DIFFS[G.diff]; const b=G.bowl;
+  switch(a.action){
+    case "stack":
+      if(b){ showMsg("丼はもう出てるぞ",true); return; }
+      G.bowl={tare:null,soup:false,noodles:null,tops:[]};
+      bowlMesh=makeBowl(); SFX.place(); showMsg("丼よし。次はタレだ");
+      break;
+    case "tare":
+      if(!b){ showMsg("まず丼を出せ",true); return; }
+      if(b.tare){ showMsg("タレはもう打った",true); return; }
+      b.tare=a.key; SFX.pour();
+      bowlMesh.userData.soup.material.color.set(TARE_INFO[a.key].color);
+      bowlMesh.userData.soup.visible=true; bowlMesh.userData.soup.scale.set(0.4,0.4,0.4);
+      showMsg(RAMEN[a.key].name.slice(0,2)+"ダレ、よし");
+      break;
+    case "soup":
+      if(!b||!b.tare){ showMsg("タレが先だ",true); return; }
+      if(b.soup){ showMsg("スープは注いだ",true); return; }
+      b.soup=true; SFX.pour();
+      bowlMesh.userData.soup.material.color.set(RAMEN[b.tare].soup);
+      bowlMesh.userData.soup.scale.set(1,1,1);
+      for(let i=0;i<5;i++)emitSteam(bowlMesh.position.clone().add(new THREE.Vector3(0,0.25,0)),1);
+      showMsg("スープよし。麺はどうした？");
+      break;
+    case "boiler": {
+      const bl=G.boiler;
+      if(bl.status==="idle"){
+        bl.status="boiling"; bl.progress=0;
+        kitchen.tebo.position.y=0.5; kitchen.noodleBlob.visible=true;
+        ui.gauge.classList.remove("hidden"); ui.glbl.textContent="茹で加減 — 緑ゾーンでもう一度タップ！";
+        const z=d.zone; ui.gzone.style.left=(z[0]/RUIN_AT*100)+"%"; ui.gzone.style.width=((z[1]-z[0])/RUIN_AT*100)+"%";
+        SFX.drop(); showMsg("麺、入れた");
+      } else if(bl.status==="boiling"){
+        const p=bl.progress, z=d.zone;
+        if(p<0.35){ showMsg("まだ生だ！我慢しろ",true); return; }
+        bl.quality = p<z[0] ? "hard" : (p<=z[1] ? "perfect" : "soft");
+        bl.status="held";
+        kitchen.tebo.position.y=0.78;
+        SFX.yugiri();
+        ui.glbl.textContent = {perfect:"完璧な湯切り！丼へ！",hard:"ちと硬めだ。丼へ",soft:"のびかけだ…丼へ"}[bl.quality];
+        showMsg({perfect:"シャッ！完璧な湯切り！",hard:"硬め上がり",soft:"やわめ上がり…"}[bl.quality], bl.quality!=="perfect");
+      } else {
+        showMsg("麺は上げてある。丼に移せ",true);
+      }
+      break; }
+    case "bowlspot":
+      if(G.boiler.status!=="held"){ if(b&&!b.noodles)showMsg("麺がまだだ",true); return; }
+      if(!b){ showMsg("丼がない！",true); return; }
+      if(!b.soup){ showMsg("スープが先だ",true); return; }
+      if(b.noodles){ showMsg("麺は入ってる",true); return; }
+      b.noodles=G.boiler.quality;
+      bowlMesh.userData.noodles.visible=true;
+      resetBoiler(); SFX.place(); showMsg("麺よし。具を盛れ");
+      break;
+    case "top":
+      if(!b||!b.noodles){ showMsg("具は麺の後だ",true); return; }
+      if(b.tops.includes(a.key)){ showMsg(TOPS[a.key].name+"はもう乗ってる",true); return; }
+      if(b.tops.length>=6){ showMsg("盛りすぎだ！",true); return; }
+      b.tops.push(a.key); addTopMesh(a.key); SFX.place();
+      showMsg(TOPS[a.key].name+"、よし");
+      break;
+    case "customer": {
+      const o=G.orders.find(x=>x.seat===a.seat);
+      if(!o){ showMsg("その席に客はいない",true); return; }
+      if(!b||!b.noodles){ showMsg("丼がまだできてない！",true); return; }
+      serve(o);
+      break; }
+  }
+  refreshBowlPanel();
+}
+
+function serve(o){
+  const b=G.bowl, d=DIFFS[G.diff];
+  if(b.tare!==o.type){
+    SFX.bad(); showMsg("「頼んだのは"+RAMEN[o.type].name+"だ！」", true);
+    o.patience=Math.max(1,o.patience-8);
+    discardBowl();
+    return;
+  }
+  const need=RAMEN[o.type].tops;
+  const missing=need.filter(k=>!b.tops.includes(k)).length;
+  const extra=b.tops.filter(k=>!need.includes(k)).length;
+  const nm={perfect:1.25,hard:0.9,soft:0.8}[b.noodles];
+  const pat=o.patience/o.max;
+  let sc=Math.round((100 + pat*60) * nm * d.mult) - (missing+extra)*20;
+  sc=Math.max(10,sc);
+  const flawless = missing===0 && extra===0 && b.noodles==="perfect";
+  if(flawless){ sc+=50; G.perfect++; SFX.perfect(); showMsg("「……玄人の仕事だな」 +"+sc+"文"); }
+  else if(missing+extra===0){ SFX.good(); showMsg("「うまい！」 +"+sc+"文"); }
+  else { SFX.good(); showMsg("「具がちょっと違うが…まあいい」 +"+sc+"文", true); }
+  G.score+=sc; G.served++;
+  removeOrder(o); discardBowl(); refreshStatus();
+}
+
+/* ---------- クリック ---------- */
+const ray=new THREE.Raycaster(), ptr=new THREE.Vector2();
+renderer.domElement.addEventListener("pointerdown",e=>{
+  audio();
+  if(G.screen!=="play")return;
+  ptr.x=(e.clientX/innerWidth)*2-1; ptr.y=-(e.clientY/innerHeight)*2+1;
+  ray.setFromCamera(ptr,camera);
+  const hits=ray.intersectObjects(clickables,false);
+  for(const h of hits){
+    let o=h.object;
+    while(o && !o.userData.action) o=o.parent;
+    if(o&&o.userData.action){ SFX.tap(); handleAction(o.userData); return; }
+  }
+});
+addEventListener("pointermove",e=>{
+  mx=(e.clientX/innerWidth)*2-1; my=(e.clientY/innerHeight)*2-1;
+});
+
+/* ---------- ゲーム進行 ---------- */
+function startGame(diff){
+  audio();
+  G.diff=diff; const d=DIFFS[diff];
+  G.time=d.shift; G.score=0; G.served=0; G.perfect=0; G.miss=0; G.spawnT=1.2; G.over=false;
+  G.orders.slice().forEach(removeOrder);
+  discardBowl(); resetBoiler();
+  ui.tickets.innerHTML="";
+  ui.title.classList.add("hidden"); ui.result.classList.add("hidden"); ui.hud.classList.remove("hidden");
+  // レシピ帳
+  ui.recipeList.innerHTML=Object.keys(RAMEN).map(k=>{
+    const r=RAMEN[k];
+    return '<div class="r"><b>'+r.name+'</b>'+TARE_INFO[k].label+'ダレ ＋ '+r.tops.map(t=>TOPS[t].name).join("・")+'</div>';
+  }).join("");
+  G.screen="play";
+  refreshBowlPanel(); refreshStatus();
+  showMsg("「玄人」開店。腕を見せろ。");
+}
+function endGame(closed){
+  if(G.over)return; G.over=true; G.screen="result";
+  G.orders.slice().forEach(o=>{o.el.remove();o.cpEl.remove();removeCustomerMesh(o.seat);});
+  G.orders=[];
+  ui.hud.classList.add("hidden"); ui.result.classList.remove("hidden");
+  const s=G.score;
+  const rank = closed&&s<600 ? "素人" : s>=2400?"玄人":s>=1400?"職人":s>=600?"見習い":"素人";
+  $("rankView").textContent=rank;
+  $("finalScore").textContent=s;
+  $("resultDetail").innerHTML=
+    (closed?"客を怒らせ過ぎて早じまい…<br>":"のれんを下ろした。<br>")+
+    "提供 "+G.served+"杯 ／ 完璧な一杯 "+G.perfect+"回 ／ 逃した客 "+G.miss+"人";
+  const quips={
+    "玄人":"常連「大将、あんた本物の玄人だね」<br>店主「いや、Claude と読むんですがね」",
+    "職人":"あと一歩で玄人の域。湯切りの緑ゾーン、体で覚えろ。",
+    "見習い":"のれん分けはまだ先だ。タレの位置から覚え直しな。",
+    "素人":"厨房は戦場だ。まずは「見習い」で修行してきな。",
+  };
+  $("resultQuip").innerHTML=quips[rank];
+  if(rank==="玄人")SFX.perfect(); else SFX.good();
+}
+
+document.querySelectorAll(".diffbtn").forEach(b=>b.addEventListener("click",()=>startGame(b.dataset.diff)));
+$("againBtn").addEventListener("click",()=>{ui.result.classList.add("hidden");ui.title.classList.remove("hidden");G.screen="title";});
+$("trashBtn").addEventListener("click",()=>{ if(G.bowl){discardBowl();SFX.drop();showMsg("作り直しだ");refreshBowlPanel();} });
+$("recipeBtn").addEventListener("click",()=>{audio();SFX.tap();ui.recipeModal.classList.remove("hidden");});
+$("recipeClose").addEventListener("click",()=>ui.recipeModal.classList.add("hidden"));
+ui.recipeModal.addEventListener("click",e=>{if(e.target===ui.recipeModal)ui.recipeModal.classList.add("hidden");});
+
+/* ---------- ループ ---------- */
+const V3=new THREE.Vector3();
+let last=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  const t=now/1000;
+
+  // カメラの首振り
+  camera.rotation.y = baseRY - mx*0.09;
+  camera.rotation.x = baseRX - my*0.05;
+
+  // 湯気（常時：寸胴）
+  if(Math.random()<0.35) emitSteam(new THREE.Vector3(-2.4,1.68,1.1),0.8);
+  if(G.boiler.status==="boiling" && Math.random()<0.6) emitSteam(new THREE.Vector3(-1.25,1.55,1.15),1);
+  steams.forEach(p=>{
+    if(p.s.material.opacity<=0)return;
+    p.life+=dt;
+    p.s.position.y+=dt*0.45;
+    p.s.scale.x+=dt*0.25; p.s.scale.y+=dt*0.3;
+    p.s.material.opacity=Math.max(0, p.s.material.opacity - dt*0.22);
+  });
+
+  // 提灯ゆらぎ
+  lanternL1.intensity=0.65+Math.sin(t*3.1)*0.08;
+  lanternL2.intensity=0.65+Math.sin(t*2.7+1)*0.08;
+
+  // 客の出現アニメ＆揺れ
+  Object.keys(customerMeshes).forEach(seat=>{
+    const g=customerMeshes[seat];
+    g.userData.appear=Math.min(1,g.userData.appear+dt*3);
+    const s=g.userData.appear;
+    g.scale.set(s,s,s);
+    g.position.y=Math.sin(t*1.6+seat*2)*0.015;
+  });
+
+  if(G.screen==="play"){
+    // 時間
+    G.time-=dt;
+    if(G.time<=0){ refreshStatus(); endGame(false); }
+    else refreshStatus();
+
+    // 注文発生
+    G.spawnT-=dt;
+    if(G.spawnT<=0){
+      if(G.orders.length<DIFFS[G.diff].maxOrders && G.time>8) spawnOrder();
+      G.spawnT=DIFFS[G.diff].spawn*(0.8+Math.random()*0.5);
+    }
+
+    // 忍耐
+    G.orders.slice().forEach(o=>{
+      o.patience-=dt;
+      const r=Math.max(0,o.patience/o.max);
+      const col=r>0.5?"var(--ok)":r>0.25?"var(--warn)":"var(--bad)";
+      o.barEl.style.width=(r*100)+"%"; o.barEl.style.background=col;
+      o.cpFill.style.width=(r*100)+"%"; o.cpFill.style.background=col;
+      // 頭上バー位置
+      V3.set(SEATS[o.seat],1.78,-2.15).project(camera);
+      o.cpEl.style.left=((V3.x*0.5+0.5)*innerWidth)+"px";
+      o.cpEl.style.top=((-V3.y*0.5+0.5)*innerHeight)+"px";
+      if(o.patience<=0) angryLeave(o);
+    });
+
+    // 茹で
+    if(G.boiler.status==="boiling"){
+      G.boiler.progress+=dt/DIFFS[G.diff].boilDur;
+      kitchen.tebo.position.x=-0.05+Math.sin(t*14)*0.012;
+      ui.gfill.style.width=Math.min(100,(G.boiler.progress/RUIN_AT*100))+"%";
+      if(G.boiler.progress>=RUIN_AT){
+        SFX.bad(); showMsg("麺がのびて団子だ！捨てろ！",true);
+        resetBoiler();
+      }
+    }
+    // メッセージ
+    if(G.msgT>0){ G.msgT-=dt; if(G.msgT<=0)ui.msg.classList.remove("show"); }
+  }
+
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(loop);
+
+addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
